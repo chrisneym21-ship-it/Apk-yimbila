@@ -1,0 +1,133 @@
+{
+  "livre": "Yimbila mu Kembisa Nzambi",
+  "id": "yimbila_eec",
+  "sous_titre": "Église Évangélique du Congo",
+  "type": "cantique",
+  "langue": "Kikongo",
+  "editions": ["Novembre 2006", "Mars 2008"],
+  "total_attendu": 210,
+  "lot": "1-15",
+  "cantiques": [
+    {
+      "numero": 1,
+      "titre": "Mfumu Nzambi, Mpungu-Tulendo",
+      "categorie": "I. Nzitusu a Nzambi Se ye Mwana ye Mpeve yanlongo, nkembo ye matondo",
+      "auteur": "NDUNGA Marcel",
+      "pages": [11],
+      "texte": "1. Mfumu Nzambi, Mpungu-Tulendo,\nMavanga maku mena mamanene;\nMamanene ye mangitukulu,\nKadi Ngeye, U Ntinu a makanda ma bantu.\nNzila zaku zena zalunungu ye zakedika.\nNani una lembwa mona wonga,\nU Mfumu, ye kembila nkumbu aku?\nNgeye kaka wena wanlongo,\nYe makanda mamonsono mana kwiza\nSambila va luse luaku,\nKadi mfundusu zaku zena zalunungu\nMu diodio Nge Mfumu eto i Nzambi eto\nUfweni mu tambula,\nUfweni mu tambula\nNkembo, nzitusu ye lulendo.\n: Wanlongo, Wanlongo:\nWanlongo, Mfumu Nzambi,\nMpungu-Tulendo,\nMpungu-Tulendo\nWakala ye wena ye Una kwiza.\n\n2. Kadi Ngeye wasema biabionsono\nMu diambu dia luzolo luaku.\nMu diambu dia luzolo luaku, Tata,\nBiakala ye biasemwa.\n: Haleluya, haleluya, :\nNzambi-Mpungu-Tulendo,\nWanlongo, Haleluya !"
+    },
+    {
+      "numero": 2,
+      "titre": "Nzitusu ufweni kwa nkumbu aku kaka",
+      "categorie": "I. Nzitusu a Nzambi Se ye Mwana ye Mpeve yanlongo, nkembo ye matondo",
+      "auteur": "MAHEMA ma Nsonde",
+      "pages": [11],
+      "texte": "1. Nzitusu ufweni kwa nkumbu aku kaka\nKa kwa beto ko.\nNgeye U Nzambi, Ntinu a mintinu,\nKa kwa beto ko.\nYave Nzambi, ka kwa beto ko.:\nBika nzitusu wawonso wavewa kwa Ngeye!\nKa kwa beto ko.:\n\n2. Ngeye wavanga zulu ye ntoto,\nKa kwa beto ko.\nMbwetete ye ngonda, ntangu ye mimbu,\nKa kwa beto ko.\n\n3. Muntu mu nkiama uzolele kukiyana\nKa kwa beto\nZitisa Yave mu ndungunu zazo,\nKa kwa beto ko.\n\n4. Vana matondo kwa Nzambi mu mamo,\nKa kwa beto ko.\nMu zola ye nlemvo, nkenda zandi kwa nge,\nKa kwa beto ko."
+    },
+    {
+      "numero": 3,
+      "titre": "Kadi bonso bwabu Nzambi wazola nza",
+      "categorie": "I. Nzitusu a Nzambi Se ye Mwana ye Mpeve yanlongo, nkembo ye matondo",
+      "auteur": "TOUBI Benjamin",
+      "pages": [12],
+      "texte": "1. Kadi bonso bwabu Nzambi wazola nza.\n: Ee e tonda, e tonda!\nE e e tonda kwa Tata Nzambi, tonda!\n\n2. Watuvana Mwan'andi\nWafwa va kulunsi.\n\n3. Nsonso ye dionga\nBi bankoma va kulunsi.\n\n4. Ndungunu a minu\nMu Yesu tuna baka yo.\n\n5. Zulu dia Nzambi,\nMu minu tuna kota dio.\n\n6. Moyo wa mvu ya mvu\nMu Yesu tuna baka wo."
+    },
+    {
+      "numero": 4,
+      "titre": "Buna tuena vava tuna sanisina",
+      "categorie": "I. Nzitusu a Nzambi Se ye Mwana ye Mpeve yanlongo, nkembo ye matondo",
+      "auteur": "W. S.",
+      "pages": [12],
+      "texte": "1. Buna tuena vava tuna sanisina\nYesu Klisto i Mvulusi.\nSanisina Yesu, haleluya!\nKadi katulemvokilanga.:\n\n2. Vo lumweni mpasi evo luena kiadi,\nLuiza kwa Yesu i Mvulusi!\n\n3. Vo lumweni ntsatu evo lueti dila,\nLuiza kwa Yesu i Mvulusi !\n\n4. Ye vo lueti zomwa ye luyamuswanga,\nLuiza kwa Yesu i Mvulusi !\n\n5. Kani kiese kiena yeno mu mintima,\nLuiza kwa Yesu i Mvulusi!"
+    },
+    {
+      "numero": 5,
+      "titre": "Muna nzila yanzitusu",
+      "categorie": "I. Nzitusu a Nzambi Se ye Mwana ye Mpeve yanlongo, nkembo ye matondo",
+      "auteur": "KIBALOU Joël",
+      "pages": [12, 13],
+      "texte": "1. Muna nzila yanzitusu,\nMwana Dise ubokolo,\nWena zola ye niembami,\nTuta: Haleluya, Mvulusi !\n: Mayangi tuta: Haleluya!\nNtinu a dizulu udumanga,\nYala kaka ke yalanga\nMfumu ami i Nzambi ami.:\n\n2. Tata, mono yayekama\nMu zaku ngolo, U diami Se;\nMayangi Mfumu ami, Nzambi ami,\nTuta: Haleluya, Mvulusi !\n\n3. Luwa mazulu mazitisanga\nNzambi Dise ye Mwan'andi;\nMayangi Mfumu ami, Nzambi ami,\nTuta: Haleluya, Mvulusi !\n\n4. Ngwilu ndumu wanzitusu,\nWanlongo wena, wanlongo ye\nMayangi Mfumu ami, Nzambi ami,\nTuta: Haleluya, Mvulusi !\n\n5. Mayangi mono vo ndenda bo\nBu nkotele mu nsi ya Mvulusi;\nMfumu armi, Nzambi aml,\nTuta: Haleluya, Mvulusi !\n\n6. Osana, Mfumu yanzitusu!\nOsana muna kayengele !\nMfumu ami, Nzambi ami,\nTuta: Haleluya, Mvulusi"
+    },
+    {
+      "numero": 6,
+      "titre": "Mwela ami sika Mfumu",
+      "categorie": "I. Nzitusu a Nzambi Se ye Mwana ye Mpeve yanlongo, nkembo ye matondo",
+      "auteur": null,
+      "pages": [13, 14],
+      "texte": "1. Mwela ami sika Mfumu\nMu yayo yintambudi,\nInga, Mfumu ami Yesu.\n: Inga, Mfumu ami Yesu :\nMu zintontolo zazo,\nMfumu, do unsadisa!\nInga, Mfumu ami Yesu.\n\n2. Mu mambu maku do,\nTata, do, Unsadisa,\nInga, Mfumu ami Yesu.\nMu zinsilulu zazo, kilendi beba ko,\nInga, Mfumu ami Yesu.\n\n3. Mwanki mpasi ye lutonto,\nKansi kiena wonga ko,\nInga, Mfumu ami Yesu.\nMu lendo kiaku Yesu\nMono ngina nunguswa,\nInga, Mfumu ami Yesu.\n\n4. Mu nkembo mia va nza,\nUnkatula nade,\nInga, Mfumu ami Yesu.\nYasimbiminina Nge, mu baka mpulusu,\nInga, Mfumu ami Yesu.\n\n5. Ku node ye ku sude\nKa kwena lekwa ko,\nInga, Mfumu ami Yesu.\nKu weste ye ku este mpe\nka kwena lekwa ko,\nInga, Mfumu ami Yesu.\n\n6. Bu kamfwila vana nti,\nInga, Mfumu ami Yesu."
+    },
+    {
+      "numero": 7,
+      "titre": "Mu lumbu kina Debola ye Balaki",
+      "categorie": "I. Nzitusu a Nzambi Se ye Mwana ye Mpeve yanlongo, nkembo ye matondo",
+      "auteur": null,
+      "pages": [13, 14],
+      "texte": "1. Mu lumbu kina Debola ye Balaki Mwana Abinoami\n: Bayimbila nkunga, bayimbila nkunga\nBayimbila nkunga wau:\n\n2. Lusakumuna Yave, bakuluntu bu batekila\n: Ku ntwala bantu ba Isaeli Bu babanama mu luzolo:\n\n3. Luwa, lu mintinu, ludimba lu madingisi\nMono ngina yimbila inga\nNgina yimbila kwa Yave\nNgina yimbidila Yave\nNzambi a Isaeli Nzitusu:\n\n4. Yave buka tuka ku Seili.\nBuka tuka mu nsi a Edomi.\n: Buna ntoto wazakama,\nYe mazulu mapasumuna,\nInga matuti mapasumuna nlangu:\n\n5. Miongo mia nikuka\nVa ntadisi a Yave.\nInga Sinai diadina.\n: Va ntadisi a Yave, va ntadisi a Yave,\nNzambi a Isaeli:\n\n6. Mu lumbu bia Samangali,\nMwana Anati mu lumbu bia Yaeli;\n: Buna nzila zamanene\nKa zayendolwa ko.\nNkibi rnia yendila nzila zazunga.:\n\n7. Minyadi mia lembwa mu Isaeli.\nMia lembwa nate ye mono,\nDebola yatelama yatelama\nI mbuta mu Isaeli:\n\n8. Basola nzambi za mona;\nBuna mvita yakala va mielo.\nKansi kwa mwamonika\nNkaku vo dionga ko\nMu makumaia mama funda mu Isaeli:\n\n9. Ntima ami ubanzilanga,\nMinyadi mia Isaeli.\nYe bau mu bantu babanarna\nMu luzolo lusakumuna Yave.:\nMinkongudidi 5: 1-9"
+    },
+    {
+      "numero": 8,
+      "titre": "Nkundi yimbila, Nzambi zitisa",
+      "categorie": "I. Nzitusu a Nzambi Se ye Mwana ye Mpeve yanlongo, nkembo ye matondo",
+      "auteur": null,
+      "pages": [14],
+      "texte": "1. Nkundi yimbila, Nzambi zitisa,\nTonda mu yayo kwa S'aku !\nNzungu, zitu, bwe, biena yaku mpe?\nBuna yimbilanga kwaku !\nKadi Yesu Yandi kakufwila koe?\nBuna zola kwandi kuna viluka e?\n:Nkundi yimbila, Nzambi zitisa!\nTonda mu yayo kwa S'aku:\n\n2. Yimbila kwa Se, mbasi zanade,\nZeti tambulanga nkunga.\nMu mamonsono, ngimbudulu yo,\nYambula tuasa yalunga !\nYesu Klisto kwandi fweni zituswa,\nMenga matuvulusa, haleluya !\nYimbila kwa Se, mbasi zanade,\nZeti tambulanga nkunga.:"
+    },
+    {
+      "numero": 9,
+      "titre": "Mono ngieti yangalala bu yavuluswa",
+      "categorie": "I. Nzitusu a Nzambi Se ye Mwana ye Mpeve yanlongo, nkembo ye matondo",
+      "auteur": "Mose NSIKU",
+      "pages": [14, 15],
+      "texte": "1. Mono ngieti yangalala\nBu yavuluswa,\nMfumu Yesu, vuvu kiami\nKia luvulusu.\n: Nsilulu zasila Mfumu\nZeti lunganga,\nMuna ngitukulu beni kana kwizila.\n\n2. Yindula masonamane\nMu Masonukwa,\nMeti lunganga va ntoto\nKweti mona koe?\n\n3. Ndumb'a ndambisa ya Mfumu\nYeti kubama!\nBu yimeni wikwa nkembo\nSi yazangulwa.\n\n4. Tuna luta tunta bantu\nKwena Mvulusi\nNkudulu kakubikidi\nMuna mfwilu andi.\n\n5. Bikano tuayina kweto\nNkembo mia va nza,\nBu tubeki Mfumu Yesu\nTuena ye biabio.\n\n6. Yesu, Ngeye kanda diami\nDina zinganga,\nVena ngeye ngina kunda\nYe bavuluswa."
+    },
+    {
+      "numero": 10,
+      "titre": "Mono yavwata mvwatu mia mvindu",
+      "categorie": "I. Nzitusu a Nzambi Se ye Mwana ye Mpeve yanlongo, nkembo ye matondo",
+      "auteur": "Yafeti PAKA, VUNGU",
+      "pages": [15],
+      "texte": "1. Mono yavwata mvwatu mia mvindu,\nMfumu wantala, wamvula mio;\nMimvwatu mia nkembo kamvwikidi,\nMpasi yanunga mu mvita zazo.\n: Nsamu wakiese wangitukulu;\nNzambi wamvwika lunungu luandi,\nNtondele kwami, matondo mamingi,\nBika yazola ye zitisa Se.:\n\n2. Yesu wansila nsilulu vo:\nWonso ununga mu mvita zazo,\nSi yakumvwika mvwatu miankembo\nYe koloa kiami si katambula kio.\n\n3. Yesu watuma ntumunu vo:\nLuiza luandama mu nzila yayo!\nSi yaluvwika mvwatu mia nkembo,\nZina diami si luatambula dio."
+    },
+    {
+      "numero": 11,
+      "titre": "Nkosi ya kanda dia Yuda",
+      "categorie": "I. Nzitusu a Nzambi Se ye Mwana ye Mpeve yanlongo, nkembo ye matondo",
+      "auteur": "NSANA Ngoma",
+      "pages": [15],
+      "texte": "1. Nkosi ya kanda dia Yuda,\nI mwanzi wa Davidi.\nI yandi wanunga mu bengula nkanda\nYe zibula bidimbu bia wau, nkembo!\n: Nkosi ya kanda dia Yuda\nNkosi ya kanda dia Yuda,\nYesu i mwanzi wa Davidi\nI yandi kaka fweni zituswa:\n(kembileno!).\n\n2. Mwan'ameme wena mpoka nsambodia.\nYe meso nsambodia,\nYe mpeve nsambodia za Nzambi\nZakulumuka va ntoto wawonsono, nkembo!\n\n3. Yandi kaka wafwana mu bonga nkanda\nYe zibula bidimbu bia wau;\nI yandi wavondwa ye wakudila Nzambi\nBantu bandi mu menga mandi, vana nti.\n\n4. Mu makanda ye ndinga\nYe mvila zazonsono za bantu,\nWabavanga kwa beto,\nKimfumu ye banganga;\nSi bayala va ntoto wawonsono, nkembo!"
+    },
+    {
+      "numero": 12,
+      "titre": "Mfumu Yesu me mvuturi matondo",
+      "categorie": "I. Nzitusu a Nzambi Se ye Mwana ye Mpeve yanlongo, nkembo ye matondo",
+      "auteur": "NTAMBA Honorine",
+      "pages": [16],
+      "texte": "1. Mfumu Yesu me mvuturi matondo:\nMu kutia ku wasongiri kur'me !\nO, matondo, matondo kaka!:\n\n2. Mfumu Yesu me mvuturi matondo:\nBu nyiasisa bionso mu nton'aku!\nO, matondo, matondo kaka!:\n\n3. Mfumu Yesu, me mvuturi matondo:\nBu nyianemi nzila yangwana na yamoyo!\nO, matondo, matondo kaka !:\n\n4. Mfumu Yesu, me mvuturi matondo:\nBu nyiayuk' mbila bwayuka Samueli\nO, matondo, matondo kaka!:\n\n5. Mfumu Yesu, me mvuturi matondo:\nMampu maku bu makotiri ha mutim'ami!\nO, matondo, matondo kaka!:\n\n6. Mfumu Yesu, me mvuturi matondo\nTambuleti matond' mam', Mfumu yesul\nO, matondo, matondo kaka!:\n\n7. Mfumu Yesu, me mvuturi matondo:\nO matondo kuri Tat', Mwan' na Mpeve!\nO, matondo, matondo kaka!:"
+    },
+    {
+      "numero": 13,
+      "titre": "Vaneno minkailu kwa Nzambi",
+      "categorie": "I. Nzitusu a Nzambi Se ye Mwana ye Mpeve yanlongo, nkembo ye matondo",
+      "auteur": "SOUADIMIO Jonas",
+      "pages": [16],
+      "texte": "1. Vaneno minkailu kwa Nzambi,\nVaneno o o!:\n: Buna luna sakumunwa kwa tata Nzambi\nVaneno o o!:\n\n2. Vaneno matondo kwa Nzambi, vaneno.:\n\n3. Vaneno buku kia kumi, vaneno.:\n\n4. Kaleno ye mpeve ya kinkaila, vaneno.:"
+    },
+    {
+      "numero": 14,
+      "titre": "Makanda ye zindinga luyonzamane vava",
+      "categorie": "I. Nzitusu a Nzambi Se ye Mwana ye Mpeve yanlongo, nkembo ye matondo",
+      "auteur": null,
+      "pages": [16, 17],
+      "texte": "1. Makanda ye zindinga luyonzamane vava,\nKiese kiena yeno bu lulueki mu lumbu ki.\n: Luyimbila nkunga, luyangalala!\nLumbu kia nkembo, kitudidi:\n\n2. Babingi ye babingi balembolo kio mona,\nBau ku zulu diami beti kio kembidila.\n\n3. Mbandu zazingi zateka mana vioka,\nMu mbandu eno yayi nzeyi mangina vanga.\n\n4. Ku nsukulu a nsamu wau\nI nsamu wa nsikumusu,\nBabingi mu beno bana banda zintulu.\n\n5. Isaeli dianionga bu\nI bobo mpe ngina vanga mu mbandu eno yayi."
+    },
+    {
+      "numero": 15,
+      "titre": "E babingi beti lembananga",
+      "categorie": "I. Nzitusu a Nzambi Se ye Mwana ye Mpeve yanlongo, nkembo ye matondo",
+      "auteur": "MALUZEYI Bawadila",
+      "pages": [17],
+      "incomplete": true,
+      "texte": "1. E babingi beti lembananga\nSasula ndinga kwe me Nzambi yatulendo:\n: Kwe me Nzambi yatulendo,\nKwe me Nzambi yatulendo:\n: Tual'e zindinga, me navanga zo,\nKu nkembo, mu kunzitisa!:"
+    }
+  ]
+}

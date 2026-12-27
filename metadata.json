@@ -1,0 +1,6 @@
+{
+  "name": "Yimbila",
+  "description": "Recueil de cantiques hors-ligne Yimbila mu Kembisa Nzambi (EEC) avec recherche instantanée, thématiques, listes de culte et lecteur optimisé.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
