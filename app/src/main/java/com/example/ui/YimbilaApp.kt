@@ -4,10 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -17,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.LibraryBooks
@@ -61,6 +58,8 @@ import com.example.ui.screens.BackupRestorePreviewDialog
 import com.example.ui.screens.CategoriesScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LibraryScreen
+import com.example.ui.screens.NewsDetailScreen
+import com.example.ui.screens.NewsListScreen
 import com.example.ui.screens.ReaderScreen
 import com.example.ui.screens.WorshipScreen
 import com.example.ui.theme.ThemeSlot
@@ -88,10 +87,17 @@ fun YimbilaApp(
     var currentTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
     var activeReaderId by rememberSaveable { mutableStateOf<String?>(null) }
     var activeQueueListeId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showNewsList by rememberSaveable { mutableStateOf(false) }
+    var activeAnnonceId by rememberSaveable { mutableStateOf<String?>(null) }
     var pinTarget by remember { mutableStateOf<ContenuAvecMeta?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val homeListState = rememberLazyListState()
+    val categoriesListState = rememberLazyListState()
+    val worshipListState = rememberLazyListState()
+    val libraryListState = rememberLazyListState()
     val backupState by viewModel.backupState.collectAsStateWithLifecycle()
+    val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     val openTreeLauncher = rememberLauncherForActivityResult(
@@ -157,10 +163,23 @@ fun YimbilaApp(
         viewModel.markContenuOpened(startContenuId)
     }
 
-    val readerContenu = activeReaderId?.let { id ->
-        state.allGlobalContenus.firstOrNull { it.id == id }
-            ?: state.allContenus.firstOrNull { it.id == id }
-            ?: state.favorites.firstOrNull { it.id == id }
+    val cachedReaderContenu = remember(activeReaderId, state.allGlobalContenus, state.allContenus, state.favorites) {
+        activeReaderId?.let { id ->
+            state.allGlobalContenus.firstOrNull { it.id == id }
+                ?: state.allContenus.firstOrNull { it.id == id }
+                ?: state.favorites.firstOrNull { it.id == id }
+        }
+    }
+    val fallbackReaderId = if (activeReaderId != null && cachedReaderContenu == null) activeReaderId else null
+    val directContenuFlow = remember(fallbackReaderId) {
+        fallbackReaderId?.let { viewModel.observeContenuById(it) }
+    }
+    val directContenu = directContenuFlow?.collectAsStateWithLifecycle(initialValue = null)?.value
+
+    val readerContenu = cachedReaderContenu ?: directContenu
+
+    val activeAnnonce = activeAnnonceId?.let { id ->
+        state.allAnnonces.firstOrNull { it.id == id }
     }
 
     val activeSlot = if (readerContenu != null) ThemeSlot.READER else currentTab.themeSlot
@@ -172,7 +191,19 @@ fun YimbilaApp(
         readingFont = state.preferences.readingFont,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            if (readerContenu != null) {
+            if (activeAnnonceId != null) {
+                NewsDetailScreen(
+                    annonce = activeAnnonce,
+                    onBack = { activeAnnonceId = null },
+                    onMarkRead = viewModel::markAnnonceAsRead,
+                )
+            } else if (showNewsList) {
+                NewsListScreen(
+                    annonces = state.allAnnonces,
+                    onBack = { showNewsList = false },
+                    onOpenAnnonce = { annonce -> activeAnnonceId = annonce.id },
+                )
+            } else if (readerContenu != null) {
                 val queueIds: List<String> = activeQueueListeId?.let { lid ->
                     state.listeItemsMap[lid]?.map { it.contenuId }
                 } ?: state.allGlobalContenus
@@ -291,13 +322,8 @@ fun YimbilaApp(
                                 }
                             }
 
-                            AnimatedContent(
-                                targetState = currentTab,
-                                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                                modifier = Modifier.weight(1f),
-                                label = "tabTransition",
-                            ) { tab ->
-                                when (tab) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                when (currentTab) {
                                     AppTab.HOME -> HomeScreen(
                                         state = state,
                                         onSearchQueryChange = viewModel::updateSearchQuery,
@@ -306,6 +332,11 @@ fun YimbilaApp(
                                         onToggleFavorite = viewModel::toggleFavorite,
                                         onPinToWorship = { pinTarget = it },
                                         onOpenLibrary = { currentTab = AppTab.LIBRARY },
+                                        onOpenNewsList = { showNewsList = true },
+                                        onOpenNewsDetail = { annonceId -> activeAnnonceId = annonceId },
+                                        onSelectAllHymnals = { viewModel.setHomeAllHymnals(true) },
+                                        onSelectHymnal = viewModel::selectHomeHymnal,
+                                        listState = homeListState,
                                     )
 
                                     AppTab.CATEGORIES -> CategoriesScreen(
@@ -313,6 +344,7 @@ fun YimbilaApp(
                                         onOpenHymn = openHymn,
                                         onToggleFavorite = viewModel::toggleFavorite,
                                         onPinToWorship = { pinTarget = it },
+                                        listState = categoriesListState,
                                     )
 
                                     AppTab.WORSHIP -> WorshipScreen(
@@ -326,6 +358,7 @@ fun YimbilaApp(
                                         onRemoveItem = viewModel::removeItemFromListe,
                                         onMoveItem = viewModel::moveListeItem,
                                         onAddHymnToListe = viewModel::pinContenuToListe,
+                                        listState = worshipListState,
                                     )
 
                                     AppTab.LIBRARY -> LibraryScreen(
@@ -366,6 +399,10 @@ fun YimbilaApp(
                                         },
                                         onOpenBackupManagement = viewModel::openBackupManagement,
                                         onExportDocument = viewModel::exportSingleDocument,
+                                        syncState = syncState,
+                                        onSyncNow = viewModel::syncNow,
+                                        onToggleWifiOnly = viewModel::setSyncWifiOnly,
+                                        listState = libraryListState,
                                     )
                                 }
                             }

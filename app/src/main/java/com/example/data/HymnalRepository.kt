@@ -1,6 +1,7 @@
 package com.example.data
 
 import android.content.Context
+import com.example.data.local.AnnonceEntity
 import com.example.data.local.CategorieAvecNombre
 import com.example.data.local.CategorieEntity
 import com.example.data.local.ContenuAvecMeta
@@ -44,6 +45,7 @@ class HymnalRepository(
     private val categorieDao = db.categorieDao()
     private val contenuDao = db.contenuDao()
     private val listeCulteDao = db.listeCulteDao()
+    private val annonceDao = db.annonceDao()
 
     fun observeLivres(): Flow<List<LivreAvecNombre>> = livreDao.observeAllLivres()
 
@@ -67,6 +69,19 @@ class HymnalRepository(
 
     fun observeAllListeItemsDetailed(): Flow<List<ListeCulteItemDetail>> =
         listeCulteDao.observeAllItemsDetailed()
+
+    fun observeAllAnnonces(): Flow<List<AnnonceEntity>> = annonceDao.observeAll()
+
+    fun observeLatestAnnonces(limit: Int = 3): Flow<List<AnnonceEntity>> =
+        annonceDao.observeLatest(limit)
+
+    fun observeUnreadAnnoncesCount(): Flow<Int> = annonceDao.observeUnreadCount()
+
+    fun observeAnnonceById(id: String): Flow<AnnonceEntity?> = annonceDao.observeById(id)
+
+    suspend fun markAnnonceAsRead(id: String) = withContext(Dispatchers.IO) {
+        annonceDao.markAsRead(id)
+    }
 
     suspend fun ensureSeeded() = withContext(Dispatchers.IO) {
         if (livreDao.count() == 0) {

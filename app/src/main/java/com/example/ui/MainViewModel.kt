@@ -1,5 +1,6 @@
 package com.example.ui
 
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -9,6 +10,7 @@ import com.example.data.backup.BackupUiState
 import com.example.data.backup.OfflineBackupManager
 import com.example.data.backup.RestoreMode
 import com.example.data.HymnalRepository
+import com.example.data.local.AnnonceEntity
 import com.example.data.local.CategorieAvecNombre
 import com.example.data.local.ContenuAvecMeta
 import com.example.data.local.ListeCulteAvecNombre
@@ -17,6 +19,10 @@ import com.example.data.local.LivreAvecNombre
 import com.example.data.local.PreferencesRepository
 import com.example.data.local.ReaderPreferences
 import com.example.data.local.ThemeMode
+import com.example.data.sync.SyncRepository
+import com.example.data.sync.SyncResult
+import com.example.data.sync.SyncScheduler
+import com.example.data.sync.SyncUiState
 import com.example.domain.CustomDocumentDraft
 import com.example.domain.DocumentSearchGroup
 import com.example.domain.HymnSearchEngine
@@ -31,6 +37,7 @@ import com.example.ui.theme.ThemeSlot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -62,35 +69,66 @@ data class HymnalUiState(
     val didYouMeanSuggestions: List<String> = emptyList(),
     val activeSearchIndex: HymnalSearchIndex = HymnalSearchIndex.EMPTY,
     val globalSearchIndex: HymnalSearchIndex = HymnalSearchIndex.EMPTY,
+    val allHymnalsSearchIndex: HymnalSearchIndex = HymnalSearchIndex.EMPTY,
+    val homeAllHymnals: Boolean = false,
     val favorites: List<ContenuAvecMeta> = emptyList(),
     val recents: List<ContenuAvecMeta> = emptyList(),
     val listesCulte: List<ListeCulteAvecNombre> = emptyList(),
     val listeItemsMap: Map<Long, List<ListeCulteItemDetail>> = emptyMap(),
     val preferences: ReaderPreferences = ReaderPreferences(),
+    val latestAnnonces: List<AnnonceEntity> = emptyList(),
+    val allAnnonces: List<AnnonceEntity> = emptyList(),
+    val unreadAnnoncesCount: Int = 0,
     val feedbackMessage: String? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class MainViewModel(
+    private val appContext: Context,
     private val repository: HymnalRepository,
     private val preferencesRepository: PreferencesRepository,
     private val backupManager: OfflineBackupManager,
+    private val syncRepository: SyncRepository,
+    private val searchIndexReloadSignal: StateFlow<Int>,
 ) : ViewModel() {
 
+    private val cachedInitialPrefs = preferencesRepository.readCachedPreferencesSync()
     private val _isSeeded = MutableStateFlow(false)
+    private val _isSyncing = MutableStateFlow(false)
+    private val _homeAllHymnals = MutableStateFlow(false)
     private val _searchQuery = MutableStateFlow("")
     private val _selectedLivreIds = MutableStateFlow<Set<String>>(emptySet())
     private val _searchDisplayMode = MutableStateFlow(SearchDisplayMode.GROUPED)
     private val _searchSortOrder = MutableStateFlow(SearchSortOrder.RELEVANCE)
     val backupState: StateFlow<BackupUiState> = backupManager.uiState
 
+    val syncState: StateFlow<SyncUiState> = combine(
+        _isSyncing,
+        syncRepository.observeLastSyncAtMs(),
+        preferencesRepository.syncWifiOnly,
+        syncRepository.observeLastError(),
+        syncRepository.observeLastAppliedCount(),
+    ) { syncing, lastMs, wifiOnly, lastError, lastCount ->
+        SyncUiState(
+            isSyncing = syncing,
+            lastSuccessAtMs = lastMs,
+            wifiOnly = wifiOnly,
+            lastErrorMessage = lastError,
+            lastAppliedCount = lastCount,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = SyncUiState(),
+    )
+
     private val _feedbackMessage = MutableStateFlow<String?>(null)
 
     val preferences: StateFlow<ReaderPreferences> = preferencesRepository.preferences
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = ReaderPreferences(),
+            started = SharingStarted.Eagerly,
+            initialValue = cachedInitialPrefs,
         )
 
     private val activeLivreIdFlow = preferencesRepository.preferences
@@ -108,7 +146,17 @@ class MainViewModel(
         repository.observeCategories(livreId)
     }
 
-    private val globalSearchIndexFlow = globalContenusFlow
+    private val globalSearchIndexFlow = combine(
+        globalContenusFlow,
+        searchIndexReloadSignal,
+    ) { contenus, _ -> contenus }
+        .map { HymnalSearchIndex.build(it) }
+        .flowOn(Dispatchers.Default)
+
+    private val allHymnalsSearchIndexFlow = combine(
+        globalContenusFlow,
+        searchIndexReloadSignal,
+    ) { contenus, _ -> contenus.filter { it.livreType == "cantique" } }
         .map { HymnalSearchIndex.build(it) }
         .flowOn(Dispatchers.Default)
 
@@ -116,11 +164,11 @@ class MainViewModel(
         activeLivreIdFlow,
         livresFlow,
         globalContenusFlow,
-    ) { prefId, livres, global ->
+        searchIndexReloadSignal,
+    ) { prefId, livres, global, _ ->
         val activeId = livres.firstOrNull { it.id == prefId }?.id ?: livres.firstOrNull()?.id
         if (activeId == null) emptyList() else global.filter { it.livreId == activeId }
     }
-        .distinctUntilChanged()
         .map { HymnalSearchIndex.build(it) }
         .flowOn(Dispatchers.Default)
 
@@ -144,11 +192,60 @@ class MainViewModel(
         SearchControls(rawQuery, effectiveQuery, selectedIds, mode, sortOrder)
     }
 
-    private val indexPairFlow = combine(
+    private val indexTripleFlow = combine(
         activeSearchIndexFlow,
         globalSearchIndexFlow,
-    ) { activeIndex, globalIndex ->
-        activeIndex to globalIndex
+        allHymnalsSearchIndexFlow,
+    ) { activeIndex, globalIndex, allHymnalsIndex ->
+        Triple(activeIndex, globalIndex, allHymnalsIndex)
+    }
+
+    private val computedSearchFlow = combine(
+        searchControlsFlow,
+        _homeAllHymnals,
+        indexTripleFlow,
+        livresFlow,
+    ) { controls, allHymnalsMode, indexes, livres ->
+        val activeIndex = indexes.first
+        val globalIndex = indexes.second
+        val allHymnalsIndex = indexes.third
+        val scopeIndex = if (allHymnalsMode) allHymnalsIndex else activeIndex
+        val effectiveQuery = controls.effectiveQuery
+        val hasActiveQuery = effectiveQuery.isNotBlank()
+        val smartOutcome = scopeIndex.search(
+            rawQuery = effectiveQuery,
+            sortOrder = controls.sortOrder,
+        )
+        val scopeLivres = if (allHymnalsMode) livres.filter { it.type == "cantique" } else livres
+        val facetSummary = HymnSearchEngine.computeFacets(
+            unfilteredQueryResults = smartOutcome.results,
+            livres = scopeLivres,
+        )
+        val filteredResults = HymnSearchEngine.filterAndSort(
+            unfilteredQueryResults = smartOutcome.results,
+            selectedLivreIds = emptySet(),
+            sortOrder = controls.sortOrder,
+            hasActiveQuery = hasActiveQuery,
+        )
+        ComputedSearchSlice(
+            controls = controls,
+            homeAllHymnals = allHymnalsMode,
+            facetSummary = facetSummary,
+            filteredResults = filteredResults,
+            autocompleteTitles = if (hasActiveQuery) smartOutcome.autocompleteTitles else emptyList(),
+            didYouMeanSuggestions = if (hasActiveQuery) smartOutcome.didYouMeanSuggestions else emptyList(),
+            activeSearchIndex = activeIndex,
+            globalSearchIndex = globalIndex,
+            allHymnalsSearchIndex = allHymnalsIndex,
+        )
+    }.flowOn(Dispatchers.Default)
+
+    private val newsSliceFlow = combine(
+        repository.observeLatestAnnonces(3),
+        repository.observeAllAnnonces(),
+        repository.observeUnreadAnnoncesCount(),
+    ) { latest, all, unread ->
+        NewsSlice(latest, all, unread)
     }
 
     val uiState: StateFlow<HymnalUiState> = combine(
@@ -161,13 +258,12 @@ class MainViewModel(
         BaseSlice(isSeeded, livres, categories, contenus, globalContenus)
     }.combine(
         combine(
-            searchControlsFlow,
+            computedSearchFlow,
             repository.observeFavorites(),
             repository.observeListesCulte(),
             repository.observeAllListeItemsDetailed(),
-            indexPairFlow,
-        ) { controls, favorites, listes, allItems, indexes ->
-            SearchAndWorshipSlice(controls, favorites, listes, allItems, indexes.first, indexes.second)
+        ) { computedSearch, favorites, listes, allItems ->
+            SearchAndWorshipSlice(computedSearch, favorites, listes, allItems)
         }
     ) { base, sw ->
         CombinedSlice(base, sw)
@@ -175,36 +271,20 @@ class MainViewModel(
         combine(
             preferencesRepository.preferences,
             _feedbackMessage,
-        ) { prefs, feedback ->
-            PrefsSlice(prefs, feedback)
+            newsSliceFlow,
+        ) { prefs, feedback, news ->
+            PrefsSlice(prefs, feedback, news)
         }
     ) { combined, ps ->
         val base = combined.base
         val sw = combined.sw
-        val controls = sw.controls
+        val cs = sw.computedSearch
+        val controls = cs.controls
         val activeLivre = base.livres.firstOrNull { it.id == ps.prefs.activeLivreId }
             ?: base.livres.firstOrNull()
 
-        val effectiveQuery = controls.effectiveQuery
-        val hasActiveQuery = effectiveQuery.isNotBlank()
-
-        // Home strictly displays ONLY the single document selected in Library, powered by precomputed index.
-        val smartOutcome = sw.activeSearchIndex.search(
-            rawQuery = effectiveQuery,
-            sortOrder = controls.sortOrder,
-        )
-        val facetSummary = HymnSearchEngine.computeFacets(
-            unfilteredQueryResults = smartOutcome.results,
-            livres = listOfNotNull(activeLivre),
-        )
-        val filteredResults = HymnSearchEngine.filterAndSort(
-            unfilteredQueryResults = smartOutcome.results,
-            selectedLivreIds = emptySet(),
-            sortOrder = controls.sortOrder,
-            hasActiveQuery = hasActiveQuery,
-        )
-        val groupedResults = if (activeLivre != null && filteredResults.isNotEmpty()) {
-            listOf(DocumentSearchGroup(livre = activeLivre, results = filteredResults))
+        val groupedResults = if (!cs.homeAllHymnals && activeLivre != null && cs.filteredResults.isNotEmpty()) {
+            listOf(DocumentSearchGroup(livre = activeLivre, results = cs.filteredResults))
         } else {
             emptyList()
         }
@@ -221,27 +301,32 @@ class MainViewModel(
             allContenus = base.contenus,
             allGlobalContenus = base.globalContenus,
             searchQuery = controls.query,
-            selectedLivreIds = if (activeLivre != null) setOf(activeLivre.id) else emptySet(),
+            selectedLivreIds = if (!cs.homeAllHymnals && activeLivre != null) setOf(activeLivre.id) else emptySet(),
             searchDisplayMode = controls.displayMode,
             searchSortOrder = controls.sortOrder,
-            searchFacetSummary = facetSummary,
-            searchResults = filteredResults,
+            searchFacetSummary = cs.facetSummary,
+            searchResults = cs.filteredResults,
             groupedSearchResults = groupedResults,
-            autocompleteTitles = if (hasActiveQuery) smartOutcome.autocompleteTitles else emptyList(),
-            didYouMeanSuggestions = if (hasActiveQuery) smartOutcome.didYouMeanSuggestions else emptyList(),
-            activeSearchIndex = sw.activeSearchIndex,
-            globalSearchIndex = sw.globalSearchIndex,
+            autocompleteTitles = cs.autocompleteTitles,
+            didYouMeanSuggestions = cs.didYouMeanSuggestions,
+            activeSearchIndex = cs.activeSearchIndex,
+            globalSearchIndex = cs.globalSearchIndex,
+            allHymnalsSearchIndex = cs.allHymnalsSearchIndex,
+            homeAllHymnals = cs.homeAllHymnals,
             favorites = sw.favorites,
             recents = recents,
             listesCulte = sw.listes,
             listeItemsMap = groupedItems,
             preferences = ps.prefs,
+            latestAnnonces = ps.news.latest,
+            allAnnonces = ps.news.all,
+            unreadAnnoncesCount = ps.news.unreadCount,
             feedbackMessage = ps.feedback,
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = HymnalUiState(),
+        started = SharingStarted.Eagerly,
+        initialValue = HymnalUiState(preferences = cachedInitialPrefs),
     )
 
     init {
@@ -322,7 +407,22 @@ class MainViewModel(
         }
     }
 
+    fun setHomeAllHymnals(enabled: Boolean) {
+        _homeAllHymnals.value = enabled
+        _selectedLivreIds.value = emptySet()
+    }
+
+    fun selectHomeHymnal(livreId: String) {
+        _homeAllHymnals.value = false
+        viewModelScope.launch {
+            preferencesRepository.setActiveLivreId(livreId)
+            _selectedLivreIds.value = emptySet()
+            backupManager.scheduleAutoBackup("active_livre")
+        }
+    }
+
     fun setActiveLivre(livreId: String) {
+        _homeAllHymnals.value = false
         viewModelScope.launch {
             preferencesRepository.setActiveLivreId(livreId)
             _searchQuery.value = ""
@@ -541,6 +641,50 @@ class MainViewModel(
 
     fun deleteBackupSnapshot(snapshot: BackupSnapshotInfo) = backupManager.deleteSnapshot(snapshot)
 
+    fun observeContenuById(id: String): Flow<ContenuAvecMeta?> = repository.observeContenuById(id)
+
+    fun markAnnonceAsRead(annonceId: String) {
+        viewModelScope.launch {
+            repository.markAnnonceAsRead(annonceId)
+        }
+    }
+
+    fun syncNow() {
+        if (_isSyncing.value) return
+        viewModelScope.launch {
+            _isSyncing.value = true
+            try {
+                when (val res = syncRepository.synchronize()) {
+                    is SyncResult.Success -> {
+                        _feedbackMessage.value = if (res.appliedChanges > 0) {
+                            "Synchronisation terminée (${res.appliedChanges} mise(s) à jour)."
+                        } else {
+                            "Vos données sont déjà à jour."
+                        }
+                    }
+                    is SyncResult.BadRequest -> {
+                        // Message discret affiché dans les Réglages uniquement
+                    }
+                    is SyncResult.RetryableError -> {
+                        // Message discret affiché dans les Réglages uniquement
+                    }
+                    is SyncResult.FatalError -> {
+                        // Message discret affiché dans les Réglages uniquement
+                    }
+                }
+            } finally {
+                _isSyncing.value = false
+            }
+        }
+    }
+
+    fun setSyncWifiOnly(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setSyncWifiOnly(enabled)
+            SyncScheduler.schedulePeriodic(appContext, wifiOnly = enabled, updateExisting = true)
+        }
+    }
+
     private data class SearchControls(
         val query: String,
         val effectiveQuery: String,
@@ -557,13 +701,23 @@ class MainViewModel(
         val globalContenus: List<ContenuAvecMeta>,
     )
 
-    private data class SearchAndWorshipSlice(
+    private data class ComputedSearchSlice(
         val controls: SearchControls,
+        val homeAllHymnals: Boolean,
+        val facetSummary: SearchFacetSummary,
+        val filteredResults: List<HymnSearchResult>,
+        val autocompleteTitles: List<ContenuAvecMeta>,
+        val didYouMeanSuggestions: List<String>,
+        val activeSearchIndex: HymnalSearchIndex,
+        val globalSearchIndex: HymnalSearchIndex,
+        val allHymnalsSearchIndex: HymnalSearchIndex,
+    )
+
+    private data class SearchAndWorshipSlice(
+        val computedSearch: ComputedSearchSlice,
         val favorites: List<ContenuAvecMeta>,
         val listes: List<ListeCulteAvecNombre>,
         val allItems: List<ListeCulteItemDetail>,
-        val activeSearchIndex: HymnalSearchIndex,
-        val globalSearchIndex: HymnalSearchIndex,
     )
 
     private data class CombinedSlice(
@@ -571,21 +725,36 @@ class MainViewModel(
         val sw: SearchAndWorshipSlice,
     )
 
+    private data class NewsSlice(
+        val latest: List<AnnonceEntity>,
+        val all: List<AnnonceEntity>,
+        val unreadCount: Int,
+    )
+
     private data class PrefsSlice(
         val prefs: ReaderPreferences,
         val feedback: String?,
+        val news: NewsSlice,
     )
 
-
-
     class Factory(
+        private val appContext: Context,
         private val repository: HymnalRepository,
         private val preferencesRepository: PreferencesRepository,
         private val backupManager: OfflineBackupManager,
+        private val syncRepository: SyncRepository,
+        private val searchIndexReloadSignal: StateFlow<Int>,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return MainViewModel(repository, preferencesRepository, backupManager) as T
+            return MainViewModel(
+                appContext = appContext,
+                repository = repository,
+                preferencesRepository = preferencesRepository,
+                backupManager = backupManager,
+                syncRepository = syncRepository,
+                searchIndexReloadSignal = searchIndexReloadSignal,
+            ) as T
         }
     }
 }

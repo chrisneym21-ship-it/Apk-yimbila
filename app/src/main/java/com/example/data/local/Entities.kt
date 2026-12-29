@@ -20,6 +20,7 @@ data class LivreEntity(
     val preambule: String = "",
     val mentionFinale: String = "",
     val editionDate: String = "",
+    val estArchive: Boolean = false,
 )
 
 @Entity(
@@ -40,6 +41,7 @@ data class CategorieEntity(
     val numeroRomain: String,
     val ordre: Int,
     val titre: String,
+    val estArchive: Boolean = false,
 )
 
 @Entity(
@@ -80,6 +82,7 @@ data class ContenuEntity(
     val section: String = "",
     val noteOrigine: String? = null,
     val annotationsJson: String? = null,
+    val estArchive: Boolean = false,
 )
 
 @Entity(tableName = "listes_culte")
@@ -117,6 +120,22 @@ data class ListeCulteItemEntity(
     val note: String = "",
 )
 
+@Entity(tableName = "annonces")
+data class AnnonceEntity(
+    @PrimaryKey val id: String,
+    val titre: String,
+    val texte: String,
+    val imagePath: String? = null,
+    val changedAt: String,
+    val estLue: Boolean = false,
+)
+
+@Entity(tableName = "sync_state")
+data class SyncStateEntity(
+    @PrimaryKey val cle: String,
+    val valeur: String,
+)
+
 data class ContenuAvecMeta(
     val id: String,
     val livreId: String,
@@ -144,6 +163,7 @@ data class ContenuAvecMeta(
     val section: String,
     val noteOrigine: String?,
     val annotationsJson: String? = null,
+    val estArchive: Boolean = false,
 ) {
     val isArticle: Boolean get() = kind == "article" || livreType == "reglement" || livreType == "article"
     val isBible: Boolean get() = kind == "verset" || livreType == "bible"
@@ -196,6 +216,7 @@ data class CategorieAvecNombre(
     val numeroRomain: String,
     val ordre: Int,
     val titre: String,
+    val estArchive: Boolean = false,
     @ColumnInfo(name = "nombreContenus") val nombreContenus: Int,
 )
 
@@ -212,6 +233,7 @@ data class LivreAvecNombre(
     val preambule: String,
     val mentionFinale: String,
     val editionDate: String,
+    val estArchive: Boolean = false,
     @ColumnInfo(name = "nombreContenus") val nombreContenus: Int,
 ) {
     val isCustom: Boolean
@@ -267,6 +289,7 @@ data class ListeCulteItemDetail(
     val label: String = "",
     val livreId: String = "",
     val livreTitre: String = "",
+    val estArchive: Boolean = false,
 ) {
     val shortSourceBadge: String
         get() = when {

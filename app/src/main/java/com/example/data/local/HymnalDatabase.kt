@@ -14,8 +14,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ContenuEntity::class,
         ListeCulteEntity::class,
         ListeCulteItemEntity::class,
+        AnnonceEntity::class,
+        SyncStateEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class HymnalDatabase : RoomDatabase() {
@@ -23,6 +25,8 @@ abstract class HymnalDatabase : RoomDatabase() {
     abstract fun categorieDao(): CategorieDao
     abstract fun contenuDao(): ContenuDao
     abstract fun listeCulteDao(): ListeCulteDao
+    abstract fun annonceDao(): AnnonceDao
+    abstract fun syncStateDao(): SyncStateDao
 
     companion object {
         @Volatile
@@ -50,6 +54,34 @@ abstract class HymnalDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE livres ADD COLUMN estArchive INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE categories ADD COLUMN estArchive INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE contenus ADD COLUMN estArchive INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS annonces (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        titre TEXT NOT NULL,
+                        texte TEXT NOT NULL,
+                        imagePath TEXT,
+                        changedAt TEXT NOT NULL,
+                        estLue INTEGER NOT NULL DEFAULT 0
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS sync_state (
+                        cle TEXT NOT NULL PRIMARY KEY,
+                        valeur TEXT NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): HymnalDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -57,7 +89,7 @@ abstract class HymnalDatabase : RoomDatabase() {
                     HymnalDatabase::class.java,
                     "yimbila_hymnal.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { instance = it }
             }

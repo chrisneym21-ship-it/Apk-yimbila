@@ -48,6 +48,11 @@ data class ReaderPreferences(
 }
 
 class PreferencesRepository(private val context: Context) {
+    private val themeCachePrefs = context.applicationContext.getSharedPreferences(
+        "yimbila_theme_cache",
+        Context.MODE_PRIVATE,
+    )
+
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val USE_SERIF = booleanPreferencesKey("use_serif")
@@ -66,6 +71,46 @@ class PreferencesRepository(private val context: Context) {
         val LAST_BACKUP_SUMMARY = stringPreferencesKey("last_backup_summary")
         val BACKUP_HISTORY_LOG = stringPreferencesKey("backup_history_log")
         val MODIFIED_BUNDLED_IDS = stringPreferencesKey("modified_bundled_ids")
+        val SYNC_WIFI_ONLY = booleanPreferencesKey("sync_wifi_only")
+    }
+
+    fun readCachedPreferencesSync(): ReaderPreferences {
+        val themeStr = themeCachePrefs.getString("theme_mode", ThemeMode.SYSTEM.name) ?: ThemeMode.SYSTEM.name
+        val themeMode = runCatching { ThemeMode.valueOf(themeStr) }.getOrDefault(ThemeMode.SYSTEM)
+        val readingFont = ReadingFont.fromStored(
+            themeCachePrefs.getString("reading_font", null),
+            true,
+        )
+        val tabThemes = parseTabThemes(themeCachePrefs.getString("tab_themes", "").orEmpty())
+        val fontSize = themeCachePrefs.getFloat("font_size_sp", 19f).coerceIn(14f, 32f)
+        val keepOn = themeCachePrefs.getBoolean("keep_screen_on", true)
+        val activeLivreId = themeCachePrefs.getString("active_livre_id", "yimbila_eec") ?: "yimbila_eec"
+        return ReaderPreferences(
+            themeMode = themeMode,
+            readingFont = readingFont,
+            tabThemes = tabThemes,
+            fontSizeSp = fontSize,
+            keepScreenOn = keepOn,
+            activeLivreId = activeLivreId,
+        )
+    }
+
+    private fun writeThemeCacheSync(
+        themeMode: ThemeMode? = null,
+        readingFont: ReadingFont? = null,
+        tabThemesEncoded: String? = null,
+        fontSizeSp: Float? = null,
+        keepScreenOn: Boolean? = null,
+        activeLivreId: String? = null,
+    ) {
+        val editor = themeCachePrefs.edit()
+        if (themeMode != null) editor.putString("theme_mode", themeMode.name)
+        if (readingFont != null) editor.putString("reading_font", readingFont.name)
+        if (tabThemesEncoded != null) editor.putString("tab_themes", tabThemesEncoded)
+        if (fontSizeSp != null) editor.putFloat("font_size_sp", fontSizeSp.coerceIn(14f, 32f))
+        if (keepScreenOn != null) editor.putBoolean("keep_screen_on", keepScreenOn)
+        if (!activeLivreId.isNullOrBlank()) editor.putString("active_livre_id", activeLivreId)
+        editor.apply()
     }
 
     val preferences: Flow<ReaderPreferences> = context.yimbilaDataStore.data.map { prefs ->
@@ -88,7 +133,7 @@ class PreferencesRepository(private val context: Context) {
                 }
                 .toMap()
         }
-        ReaderPreferences(
+        val resolved = ReaderPreferences(
             themeMode = themeMode,
             readingFont = readingFont,
             tabThemes = tabThemes,
@@ -98,6 +143,15 @@ class PreferencesRepository(private val context: Context) {
             recentContenuIds = if (recentRaw.isBlank()) emptyList() else recentRaw.split(","),
             lastReadByLivre = lastReadMap,
         )
+        writeThemeCacheSync(
+            themeMode = resolved.themeMode,
+            readingFont = resolved.readingFont,
+            tabThemesEncoded = encodeTabThemes(resolved.tabThemes),
+            fontSizeSp = resolved.fontSizeSp,
+            keepScreenOn = resolved.keepScreenOn,
+            activeLivreId = resolved.activeLivreId,
+        )
+        resolved
     }
 
     private fun parseTabThemes(raw: String): Map<ThemeSlot, AppThemePreset> {
@@ -121,10 +175,12 @@ class PreferencesRepository(private val context: Context) {
         }
 
     suspend fun setThemeMode(mode: ThemeMode) {
+        writeThemeCacheSync(themeMode = mode)
         context.yimbilaDataStore.edit { it[Keys.THEME_MODE] = mode.name }
     }
 
     suspend fun setReadingFont(font: ReadingFont) {
+        writeThemeCacheSync(readingFont = font)
         context.yimbilaDataStore.edit {
             it[Keys.READING_FONT] = font.name
             it[Keys.USE_SERIF] = font.isSerif
@@ -136,36 +192,49 @@ class PreferencesRepository(private val context: Context) {
     }
 
     suspend fun setTabTheme(slot: ThemeSlot, preset: AppThemePreset) {
+        val currentCached = readCachedPreferencesSync().tabThemes.toMutableMap()
+        currentCached[slot] = preset
+        writeThemeCacheSync(tabThemesEncoded = encodeTabThemes(currentCached))
         context.yimbilaDataStore.edit { prefs ->
             val current = parseTabThemes(prefs[Keys.TAB_THEMES].orEmpty()).toMutableMap()
             current[slot] = preset
-            prefs[Keys.TAB_THEMES] = encodeTabThemes(current)
+            val encoded = encodeTabThemes(current)
+            prefs[Keys.TAB_THEMES] = encoded
+            writeThemeCacheSync(tabThemesEncoded = encoded)
         }
     }
 
     suspend fun setAllTabThemes(preset: AppThemePreset) {
+        val updated = ThemeSlot.entries.associateWith { preset }
+        val encoded = encodeTabThemes(updated)
+        writeThemeCacheSync(tabThemesEncoded = encoded)
         context.yimbilaDataStore.edit { prefs ->
-            val updated = ThemeSlot.entries.associateWith { preset }
-            prefs[Keys.TAB_THEMES] = encodeTabThemes(updated)
+            prefs[Keys.TAB_THEMES] = encoded
         }
     }
 
     suspend fun setFontSizeSp(sizeSp: Float) {
-        context.yimbilaDataStore.edit { it[Keys.FONT_SIZE_SP] = sizeSp.coerceIn(14f, 32f) }
+        val clamped = sizeSp.coerceIn(14f, 32f)
+        writeThemeCacheSync(fontSizeSp = clamped)
+        context.yimbilaDataStore.edit { it[Keys.FONT_SIZE_SP] = clamped }
     }
 
     suspend fun adjustFontSize(delta: Float) {
         context.yimbilaDataStore.edit { prefs ->
             val current = prefs[Keys.FONT_SIZE_SP] ?: 19f
-            prefs[Keys.FONT_SIZE_SP] = (current + delta).coerceIn(14f, 32f)
+            val next = (current + delta).coerceIn(14f, 32f)
+            prefs[Keys.FONT_SIZE_SP] = next
+            writeThemeCacheSync(fontSizeSp = next)
         }
     }
 
     suspend fun setKeepScreenOn(enabled: Boolean) {
+        writeThemeCacheSync(keepScreenOn = enabled)
         context.yimbilaDataStore.edit { it[Keys.KEEP_SCREEN_ON] = enabled }
     }
 
     suspend fun setActiveLivreId(livreId: String) {
+        writeThemeCacheSync(activeLivreId = livreId)
         context.yimbilaDataStore.edit { it[Keys.ACTIVE_LIVRE_ID] = livreId }
     }
 
@@ -322,6 +391,26 @@ class PreferencesRepository(private val context: Context) {
             } else {
                 prefs[Keys.LAST_READ_MAP] = lastRead.entries.joinToString(";") { "${it.key}=${it.value}" }
             }
+            writeThemeCacheSync(
+                themeMode = mode,
+                readingFont = font,
+                tabThemesEncoded = encodeTabThemes(tabThemes),
+                fontSizeSp = restored.fontSizeSp,
+                keepScreenOn = restored.keepScreenOn,
+                activeLivreId = restored.activeLivreId.takeIf { it.isNotBlank() },
+            )
+        }
+    }
+
+    val syncWifiOnly: Flow<Boolean> = context.yimbilaDataStore.data.map { prefs ->
+        prefs[Keys.SYNC_WIFI_ONLY] ?: false
+    }
+
+    suspend fun getSyncWifiOnly(): Boolean = syncWifiOnly.first()
+
+    suspend fun setSyncWifiOnly(enabled: Boolean) {
+        context.yimbilaDataStore.edit { prefs ->
+            prefs[Keys.SYNC_WIFI_ONLY] = enabled
         }
     }
 }

@@ -208,4 +208,38 @@
     <string name="backup_export_after_save">Exporter aussi un fichier JSON après l\'enregistrement</string>
     <string name="backup_error_title">Fichier invalide</string>
     <string name="backup_error_ok">Fermer</string>
+
+    <!-- Synchronisation en ligne -->
+    <string name="sync_section_title">Synchronisation en ligne</string>
+    <string name="sync_section_subtitle">Met à jour les recueils et les actualités sans toucher à vos favoris ni à vos listes.</string>
+    <string name="sync_now_button">Synchroniser maintenant</string>
+    <string name="sync_in_progress">Synchronisation en cours…</string>
+    <string name="sync_last_success">Dernière synchronisation : %1$s</string>
+    <string name="sync_never_synced">Aucune synchronisation réussie pour le moment</string>
+    <string name="sync_last_count">%1$d mise(s) à jour appliquée(s)</string>
+    <string name="sync_wifi_only_title">Synchroniser uniquement en Wi-Fi</string>
+    <string name="sync_wifi_only_subtitle">Évite d\'utiliser vos données mobiles</string>
+    <string name="sync_status_syncing">En cours</string>
+    <string name="sync_status_error">À réessayer</string>
+    <string name="sync_status_ok">À jour</string>
+    <string name="sync_status_idle">En attente</string>
+    <string name="worship_item_archived">retiré du recueil</string>
+
+    <!-- Actualités -->
+    <string name="news_section_title">Actualités</string>
+    <string name="news_see_all">Tout voir</string>
+    <string name="news_list_title">Actualités</string>
+    <string name="news_empty_title">Aucune actualité</string>
+    <string name="news_empty_body">Les prochaines annonces apparaîtront ici dès leur synchronisation.</string>
+    <string name="news_unread_cd">Annonce non lue</string>
+    <string name="news_image_cd">Illustration de l\'annonce</string>
+    <string name="news_back_cd">Retour</string>
+    <string name="news_detail_not_found">Cette annonce n\'est plus disponible.</string>
+
+    <!-- Filtre Cantiques et filtres Bibliothèque -->
+    <string name="home_filter_cd">Filtrer par recueil</string>
+    <string name="home_filter_all_hymnals">Tous les recueils</string>
+    <string name="home_filter_all_banner">Tous les recueils de cantiques</string>
+    <string name="home_filter_all_subtitle">%1$d cantiques réunis dans %2$d recueils</string>
+    <string name="library_filter_show_all">Tout afficher</string>
 </resources>

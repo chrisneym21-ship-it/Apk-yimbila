@@ -287,6 +287,21 @@ fun ReaderScreen(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                     thickness = 0.5.dp,
                 )
+                if (contenu.estArchive) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("reader_archived_banner"),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.worship_item_archived).replaceFirstChar { it.uppercase() },
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    }
+                }
             }
         },
         bottomBar = {

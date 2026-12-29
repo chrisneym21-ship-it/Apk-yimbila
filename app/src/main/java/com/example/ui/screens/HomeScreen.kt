@@ -1,10 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,8 +15,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,6 +27,7 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.LibraryBooks
 import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Dialpad
 import androidx.compose.material.icons.rounded.Favorite
@@ -37,6 +35,10 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.Tag
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -79,21 +81,44 @@ fun HomeScreen(
     onToggleFavorite: (ContenuAvecMeta) -> Unit,
     onPinToWorship: (ContenuAvecMeta) -> Unit,
     onOpenLibrary: () -> Unit,
+    onOpenNewsList: () -> Unit,
+    onOpenNewsDetail: (String) -> Unit,
+    onSelectAllHymnals: () -> Unit,
+    onSelectHymnal: (String) -> Unit,
+    listState: LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier,
 ) {
     var showQuickJump by remember { mutableStateOf(false) }
+    var showFilterMenu by remember { mutableStateOf(false) }
 
     val activeLivre = state.activeLivre
+    val isAllHymnals = state.homeAllHymnals
     val isSearching = state.searchQuery.isNotBlank()
 
-    // Strictly scoped to the single document selected in Library
-    val activeFavorites = remember(state.favorites, activeLivre?.id) {
-        if (activeLivre == null) emptyList()
-        else state.favorites.filter { it.livreId == activeLivre.id }
+    val hymnalLivres = remember(state.livres) {
+        state.livres.filter { it.type == "cantique" }
     }
-    val activeRecents = remember(state.recents, activeLivre?.id) {
-        if (activeLivre == null) emptyList()
-        else state.recents.filter { it.livreId == activeLivre.id }
+    val allHymnalsTotal = remember(hymnalLivres) {
+        hymnalLivres.sumOf { it.nombreContenus }
+    }
+    val allHymnalsContenus = remember(state.allGlobalContenus, isAllHymnals) {
+        if (isAllHymnals) state.allGlobalContenus.filter { it.livreType == "cantique" } else emptyList()
+    }
+
+    // Scoped to the active document or all hymnals when the global cantiques filter is selected
+    val activeFavorites = remember(state.favorites, activeLivre?.id, isAllHymnals) {
+        when {
+            isAllHymnals -> state.favorites.filter { it.livreType == "cantique" }
+            activeLivre == null -> emptyList()
+            else -> state.favorites.filter { it.livreId == activeLivre.id }
+        }
+    }
+    val activeRecents = remember(state.recents, activeLivre?.id, isAllHymnals) {
+        when {
+            isAllHymnals -> state.recents.filter { it.livreType == "cantique" }
+            activeLivre == null -> emptyList()
+            else -> state.recents.filter { it.livreId == activeLivre.id }
+        }
     }
     val quickShelf = remember(activeFavorites, activeRecents) {
         (activeFavorites + activeRecents).distinctBy { it.id }.take(8)
@@ -104,13 +129,14 @@ fun HomeScreen(
         contentAlignment = Alignment.TopCenter,
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 720.dp),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (activeLivre == null) {
+            if (!isAllHymnals && activeLivre == null) {
                 item(key = "no_active_doc") {
                     EmptyStateView(
                         icon = Icons.Outlined.LibraryBooks,
@@ -121,26 +147,42 @@ fun HomeScreen(
                     )
                 }
             } else {
-                // Quiet unslop/hallmark header card for the single active document
-                item(key = "active_doc_header") {
-                    AnimatedVisibility(
-                        visible = !isSearching,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut(),
-                    ) {
-                        ActiveDocumentBanner(
-                            livre = activeLivre,
-                            onChangeDocument = onOpenLibrary,
+                // Header card rendered instantly without transition lag
+                if (!isSearching) {
+                    item(key = "active_doc_header") {
+                        if (isAllHymnals) {
+                            AllHymnalsBanner(
+                                totalCount = allHymnalsTotal,
+                                hymnalCount = hymnalLivres.size,
+                                onChangeDocument = onOpenLibrary,
+                            )
+                        } else if (activeLivre != null) {
+                            ActiveDocumentBanner(
+                                livre = activeLivre,
+                                onChangeDocument = onOpenLibrary,
+                            )
+                        }
+                    }
+                }
+
+                // Section Actualités (3 dernières annonces)
+                if (!isSearching && state.latestAnnonces.isNotEmpty()) {
+                    item(key = "home_news") {
+                        HomeNewsSection(
+                            annonces = state.latestAnnonces,
+                            unreadCount = state.unreadAnnoncesCount,
+                            onSeeAll = onOpenNewsList,
+                            onOpenAnnonce = { annonce -> onOpenNewsDetail(annonce.id) },
                         )
                     }
                 }
 
-                // In-document search + Quick Jump (#) scoped strictly to activeLivre
+                // Search bar + hymnal filter dropdown + Quick Jump (#)
                 item(key = "search_controls") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         OutlinedTextField(
                             value = state.searchQuery,
@@ -150,11 +192,15 @@ fun HomeScreen(
                                 .testTag("search_input"),
                             placeholder = {
                                 Text(
-                                    text = when (activeLivre.type) {
-                                        "reglement" -> "Rechercher un article, un mot-clé…"
-                                        "bible" -> "Rechercher un verset, un chapitre…"
-                                        "article" -> "Rechercher dans cet article…"
-                                        else -> "Rechercher un numéro, titre ou parole…"
+                                    text = if (isAllHymnals) {
+                                        "Rechercher un numéro, titre ou parole…"
+                                    } else {
+                                        when (activeLivre?.type) {
+                                            "reglement" -> "Rechercher un article, un mot-clé…"
+                                            "bible" -> "Rechercher un verset, un chapitre…"
+                                            "article" -> "Rechercher dans cet article…"
+                                            else -> "Rechercher un numéro, titre ou parole…"
+                                        }
                                     },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -189,6 +235,126 @@ fun HomeScreen(
                                 unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                             ),
                         )
+
+                        if (hymnalLivres.isNotEmpty()) {
+                            Box {
+                                Surface(
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable { showFilterMenu = true }
+                                        .testTag("home_filter_button"),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (isAllHymnals) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLowest
+                                    },
+                                    border = BorderStroke(
+                                        width = if (isAllHymnals) 1.dp else 0.5.dp,
+                                        color = if (isAllHymnals) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant
+                                        },
+                                    ),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Tune,
+                                            contentDescription = stringResource(R.string.home_filter_cd),
+                                            tint = if (isAllHymnals) {
+                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                }
+
+                                DropdownMenu(
+                                    expanded = showFilterMenu,
+                                    onDismissRequest = { showFilterMenu = false },
+                                    modifier = Modifier.widthIn(min = 240.dp, max = 320.dp),
+                                ) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.home_filter_all_hymnals),
+                                                    fontWeight = if (isAllHymnals) FontWeight.SemiBold else FontWeight.Normal,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text(
+                                                    text = allHymnalsTotal.toString(),
+                                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = if (isAllHymnals) Icons.Rounded.Check else Icons.Outlined.LibraryBooks,
+                                                contentDescription = null,
+                                                tint = if (isAllHymnals) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        },
+                                        onClick = {
+                                            showFilterMenu = false
+                                            onSelectAllHymnals()
+                                        },
+                                        modifier = Modifier.testTag("home_filter_option_all"),
+                                    )
+                                    HorizontalDivider()
+                                    hymnalLivres.forEach { hymnal ->
+                                        val isCurrent = !isAllHymnals && activeLivre?.id == hymnal.id
+                                        DropdownMenuItem(
+                                            text = {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    Text(
+                                                        text = hymnal.titre,
+                                                        fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f),
+                                                    )
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    Text(
+                                                        text = hymnal.nombreContenus.toString(),
+                                                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                }
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = if (isCurrent) Icons.Rounded.Check else Icons.Outlined.MusicNote,
+                                                    contentDescription = null,
+                                                    tint = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            },
+                                            onClick = {
+                                                showFilterMenu = false
+                                                onSelectHymnal(hymnal.id)
+                                            },
+                                            modifier = Modifier.testTag("home_filter_option_${hymnal.id}"),
+                                        )
+                                    }
+                                }
+                            }
+                        }
 
                         Surface(
                             modifier = Modifier
@@ -226,7 +392,7 @@ fun HomeScreen(
                         TitleAutocompleteTray(
                             suggestions = state.autocompleteTitles,
                             query = state.searchQuery,
-                            showBookBadge = false,
+                            showBookBadge = isAllHymnals,
                             onSelect = onOpenHymn,
                         )
                     }
@@ -326,8 +492,10 @@ fun HomeScreen(
                         Text(
                             text = if (isSearching) {
                                 stringResource(R.string.search_results_count, state.searchResults.size)
+                            } else if (isAllHymnals) {
+                                "${state.searchResults.size} cantiques"
                             } else {
-                                "${state.searchResults.size} ${activeLivre.unitLabel}"
+                                "${state.searchResults.size} ${activeLivre?.unitLabel.orEmpty()}"
                             },
                             style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurface,
@@ -364,7 +532,11 @@ fun HomeScreen(
                             icon = Icons.Rounded.SearchOff,
                             title = if (isSearching) "Aucun résultat dans cet ouvrage" else "Ouvrage vide",
                             body = if (isSearching) {
-                                "Essayez un autre numéro ou mot-clé dans « ${activeLivre.titre} »."
+                                if (isAllHymnals) {
+                                    "Essayez un autre numéro ou mot-clé dans tous les recueils."
+                                } else {
+                                    "Essayez un autre numéro ou mot-clé dans « ${activeLivre?.titre.orEmpty()} »."
+                                }
                             } else {
                                 "Ajoutez des éléments depuis la Bibliothèque pour commencer la lecture."
                             },
@@ -384,7 +556,7 @@ fun HomeScreen(
                             matchReason = result.matchReason,
                             matchedSnippet = result.matchedSnippet,
                             highlightQuery = state.searchQuery,
-                            showBookBadge = false,
+                            showBookBadge = isAllHymnals,
                             onClick = { onOpenHymn(result.contenu) },
                             onToggleFavorite = { onToggleFavorite(result.contenu) },
                             onPinToWorship = { onPinToWorship(result.contenu) },
@@ -395,17 +567,99 @@ fun HomeScreen(
         }
     }
 
-    if (showQuickJump && activeLivre != null) {
+    if (showQuickJump && (isAllHymnals || activeLivre != null)) {
         QuickJumpDialog(
-            allItems = state.allContenus,
-            preferredLivreId = activeLivre.id,
-            searchIndex = state.activeSearchIndex,
+            allItems = if (isAllHymnals) allHymnalsContenus else state.allContenus,
+            preferredLivreId = if (isAllHymnals) null else activeLivre?.id,
+            searchIndex = if (isAllHymnals) state.allHymnalsSearchIndex else state.activeSearchIndex,
             onDismiss = { showQuickJump = false },
             onOpenItem = { item ->
                 showQuickJump = false
                 onOpenHymn(item)
             },
         )
+    }
+}
+
+@Composable
+private fun AllHymnalsBanner(
+    totalCount: Int,
+    hymnalCount: Int,
+    onChangeDocument: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.LibraryBooks,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.home_filter_all_hymnals),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                OfflineBadge()
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.home_filter_all_banner),
+                    style = MaterialTheme.typography.displayMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(R.string.home_filter_all_subtitle, totalCount, hymnalCount),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(
+                    onClick = onChangeDocument,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.testTag("home_change_book_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.LibraryBooks,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Ouvrir la Bibliothèque",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        }
     }
 }
 

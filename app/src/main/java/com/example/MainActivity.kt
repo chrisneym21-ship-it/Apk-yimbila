@@ -11,15 +11,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.ThemeMode
 import com.example.ui.MainViewModel
 import com.example.ui.YimbilaApp
-import com.example.ui.theme.YimbilaTheme
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels {
         val container = (application as YimbilaApplication).container
         MainViewModel.Factory(
-            container.repository,
-            container.preferencesRepository,
-            container.backupManager
+            appContext = applicationContext,
+            repository = container.repository,
+            preferencesRepository = container.preferencesRepository,
+            backupManager = container.backupManager,
+            syncRepository = container.syncRepository,
+            searchIndexReloadSignal = container.searchIndexReloadSignal,
         )
     }
 
@@ -33,16 +35,10 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            YimbilaTheme(
-                darkTheme = darkTheme,
-                themePreset = prefs.themeFor(com.example.ui.theme.ThemeSlot.HOME),
-                readingFont = prefs.readingFont,
-            ) {
-                YimbilaApp(
-                    viewModel = viewModel,
-                    isDarkTheme = darkTheme,
-                )
-            }
+            YimbilaApp(
+                viewModel = viewModel,
+                isDarkTheme = darkTheme,
+            )
         }
     }
 }

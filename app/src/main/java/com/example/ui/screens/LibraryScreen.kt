@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
@@ -43,11 +45,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +70,7 @@ import com.example.R
 import com.example.data.backup.BackupUiState
 import com.example.data.local.LivreAvecNombre
 import com.example.data.local.ThemeMode
+import com.example.data.sync.SyncUiState
 import com.example.domain.CustomDocumentDraft
 import com.example.domain.DocumentTemplateType
 import com.example.ui.HymnalUiState
@@ -75,6 +80,12 @@ import com.example.ui.theme.AppThemePreset
 import com.example.ui.theme.ReadingFont
 import com.example.ui.theme.ThemeSlot
 import kotlinx.coroutines.launch
+
+private enum class LibraryCategoryFilter {
+    RECUEILS,
+    REGLEMENTS,
+    BIBLE_ARTICLES,
+}
 
 @Composable
 fun LibraryScreen(
@@ -99,23 +110,33 @@ fun LibraryScreen(
     onImportBackup: () -> Unit,
     onOpenBackupManagement: () -> Unit,
     onExportDocument: (String) -> Unit,
+    syncState: SyncUiState,
+    onSyncNow: () -> Unit,
+    onToggleWifiOnly: (Boolean) -> Unit,
+    listState: LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
     var activeCreatorDraft by remember { mutableStateOf<CustomDocumentDraft?>(null) }
     var deleteTarget by remember { mutableStateOf<LivreAvecNombre?>(null) }
     var preambleLivre by remember { mutableStateOf<LivreAvecNombre?>(null) }
+    var selectedFilter by rememberSaveable { mutableStateOf<LibraryCategoryFilter?>(null) }
 
-    val cantiquesList = state.livres.filter { it.type == "cantique" }
-    val biblesList = state.livres.filter { it.type == "bible" }
-    val reglementsList = state.livres.filter { it.type == "reglement" }
-    val articlesList = state.livres.filter { it.type == "article" }
+    val cantiquesList = remember(state.livres) { state.livres.filter { it.type == "cantique" } }
+    val biblesList = remember(state.livres) { state.livres.filter { it.type == "bible" } }
+    val reglementsList = remember(state.livres) { state.livres.filter { it.type == "reglement" } }
+    val articlesList = remember(state.livres) { state.livres.filter { it.type == "article" } }
+
+    val showCantiques = selectedFilter == null || selectedFilter == LibraryCategoryFilter.RECUEILS
+    val showReglements = selectedFilter == null || selectedFilter == LibraryCategoryFilter.REGLEMENTS
+    val showBiblesAndArticles = selectedFilter == null || selectedFilter == LibraryCategoryFilter.BIBLE_ARTICLES
 
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 720.dp),
@@ -219,34 +240,79 @@ fun LibraryScreen(
                 }
             }
 
-            // Summary counters
+            // Summary counters & clickable category filters (1 column list below)
             item(key = "collections_overview") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    CollectionTypeChip(
-                        icon = Icons.Outlined.MenuBook,
-                        label = "Recueils",
-                        count = cantiquesList.size,
-                        modifier = Modifier.weight(1f),
-                    )
-                    CollectionTypeChip(
-                        icon = Icons.Outlined.Gavel,
-                        label = "Règlements",
-                        count = reglementsList.size,
-                        modifier = Modifier.weight(1f),
-                    )
-                    CollectionTypeChip(
-                        icon = Icons.Outlined.AutoStories,
-                        label = "Bible / Art.",
-                        count = biblesList.size + articlesList.size,
-                        modifier = Modifier.weight(1f),
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CollectionTypeChip(
+                            icon = Icons.Outlined.MenuBook,
+                            label = "Recueils",
+                            count = cantiquesList.size,
+                            isSelected = selectedFilter == LibraryCategoryFilter.RECUEILS,
+                            onClick = {
+                                selectedFilter = if (selectedFilter == LibraryCategoryFilter.RECUEILS) {
+                                    null
+                                } else {
+                                    LibraryCategoryFilter.RECUEILS
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("library_filter_recueils"),
+                        )
+                        CollectionTypeChip(
+                            icon = Icons.Outlined.Gavel,
+                            label = "Règlements",
+                            count = reglementsList.size,
+                            isSelected = selectedFilter == LibraryCategoryFilter.REGLEMENTS,
+                            onClick = {
+                                selectedFilter = if (selectedFilter == LibraryCategoryFilter.REGLEMENTS) {
+                                    null
+                                } else {
+                                    LibraryCategoryFilter.REGLEMENTS
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("library_filter_reglements"),
+                        )
+                        CollectionTypeChip(
+                            icon = Icons.Outlined.AutoStories,
+                            label = "Bible / Art.",
+                            count = biblesList.size + articlesList.size,
+                            isSelected = selectedFilter == LibraryCategoryFilter.BIBLE_ARTICLES,
+                            onClick = {
+                                selectedFilter = if (selectedFilter == LibraryCategoryFilter.BIBLE_ARTICLES) {
+                                    null
+                                } else {
+                                    LibraryCategoryFilter.BIBLE_ARTICLES
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("library_filter_bible_articles"),
+                        )
+                    }
+                    if (selectedFilter != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            TextButton(
+                                onClick = { selectedFilter = null },
+                                modifier = Modifier.testTag("library_filter_reset"),
+                            ) {
+                                Text(text = stringResource(R.string.library_filter_show_all))
+                            }
+                        }
+                    }
                 }
             }
 
-            if (cantiquesList.isNotEmpty()) {
+            if (showCantiques && cantiquesList.isNotEmpty()) {
                 item(key = "section_cantiques") {
                     Text(
                         text = stringResource(R.string.doc_section_hymns),
@@ -272,7 +338,7 @@ fun LibraryScreen(
                 }
             }
 
-            if (biblesList.isNotEmpty()) {
+            if (showBiblesAndArticles && biblesList.isNotEmpty()) {
                 item(key = "section_bibles") {
                     Text(
                         text = "Textes bibliques",
@@ -296,7 +362,7 @@ fun LibraryScreen(
                 }
             }
 
-            if (reglementsList.isNotEmpty()) {
+            if (showReglements && reglementsList.isNotEmpty()) {
                 item(key = "section_reglements") {
                     Text(
                         text = stringResource(R.string.doc_section_regulations),
@@ -326,7 +392,7 @@ fun LibraryScreen(
                 }
             }
 
-            if (articlesList.isNotEmpty()) {
+            if (showBiblesAndArticles && articlesList.isNotEmpty()) {
                 item(key = "section_articles") {
                     Text(
                         text = "Articles & notes",
@@ -348,6 +414,49 @@ fun LibraryScreen(
                         onDelete = if (livre.isCustom) { { deleteTarget = livre } } else null,
                     )
                 }
+            }
+
+            val selectedCategoryEmpty = when (selectedFilter) {
+                LibraryCategoryFilter.RECUEILS -> cantiquesList.isEmpty()
+                LibraryCategoryFilter.REGLEMENTS -> reglementsList.isEmpty()
+                LibraryCategoryFilter.BIBLE_ARTICLES -> biblesList.isEmpty() && articlesList.isEmpty()
+                null -> false
+            }
+            if (selectedCategoryEmpty) {
+                item(key = "filtered_category_empty") {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = "Aucun document dans cette catégorie",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Créez un nouvel ouvrage ci-dessus ou affichez toute la bibliothèque.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Synchronisation en ligne avec le back-office
+            item(key = "sync_settings_card") {
+                SyncSettingsSection(
+                    syncState = syncState,
+                    onSyncNow = onSyncNow,
+                    onToggleWifiOnly = onToggleWifiOnly,
+                )
             }
 
             // Per-tab themes (6 presets) & 8 offline fonts settings
@@ -913,13 +1022,39 @@ private fun CollectionTypeChip(
     icon: ImageVector,
     label: String,
     count: Int,
+    isSelected: Boolean,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val containerColor = if (isSelected) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val borderColor = if (isSelected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+    }
+    val contentColor = if (isSelected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val secondaryContentColor = if (isSelected) {
+        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
     Surface(
-        modifier = modifier,
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        color = containerColor,
+        border = BorderStroke(if (isSelected) 1.5.dp else 0.5.dp, borderColor),
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -928,19 +1063,23 @@ private fun CollectionTypeChip(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = null,
-                tint = if (count > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                contentDescription = label,
+                tint = when {
+                    isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
+                    count > 0 -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 modifier = Modifier.size(18.dp),
             )
             Text(
                 text = count.toString(),
                 style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurface,
+                color = contentColor,
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = secondaryContentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
